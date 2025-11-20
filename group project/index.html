@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 0;
+            background-color: #f4f4f9;
+        }
+
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+
+        .container {
+            width: 50%;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #fff;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+
+        .input-container {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .input-container input {
+            padding: 10px;
+            width: 30%;
+            margin-right: 10px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+
+        button {
+            padding: 10px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+        }
+
+        table th, table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+
+        table th {
+            background-color: #f4f4f4;
+        }
+
+        #totalBox {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        #chart_div {
+            margin-top: 20px;
+            width: 500px;
+            height: 300px;
+            margin: 0 auto;
+        }
+    </style>
+    
+    <!-- Google Charts Library -->
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Expense Tracker</h2>
+        
+        <!-- Input fields and buttons -->
+        <div class="input-container">
+            <input type="number" id="amount" placeholder="Amount" />
+            <input type="text" id="category" placeholder="Category" />
+            <input type="date" id="date" />
+            <button onclick="addExpense()">Add Expense</button>
+            <button onclick="exportJSON()">Export JSON</button>
+        </div>
+
+        <!-- Table to display expenses -->
+        <table>
+            <thead>
+                <tr>
+                    <th>Amount</th>
+                    <th>Category</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody id="expenseTable"></tbody>
+        </table>
+
+        <!-- Total -->
+        <div id="totalBox">Total: 0</div>
+
+        <!-- Pie Chart for Expenses -->
+        <div id="chart_div"></div>
+    </div>
+
+    <script>
+        // -------------------------------
+        // MODULE 1: DATA STORAGE
+        // -------------------------------
+        let expenses = [];
+
+        // Load from localStorage on page load
+        window.onload = function () {
+            const saved = localStorage.getItem("expenses");
+            if (saved) {
+                expenses = JSON.parse(saved);
+                renderTable();
+                updateTotal();
+                drawChart();
+            }
+        };
+
+        // -------------------------------
+        // MODULE 2: ADD NEW EXPENSE
+        // -------------------------------
+        function addExpense() {
+            const amount = document.getElementById("amount").value;
+            const category = document.getElementById("category").value;
+            const date = document.getElementById("date").value;
+
+            if (!amount || !category || !date) {
+                alert("Please fill all fields");
+                return;
+            }
+
+            // Create an object
+            const expense = {
+                amount: Number(amount),
+                category: category,
+                date: date
+            };
+
+            // Add to array
+            expenses.push(expense);
+
+            // Save to localStorage
+            localStorage.setItem("expenses", JSON.stringify(expenses));
+
+            // Update UI
+            renderTable();
+            updateTotal();
+            drawChart();
+
+            // Clear fields
+            document.getElementById("amount").value = "";
+            document.getElementById("category").value = "";
+            document.getElementById("date").value = "";
+        }
+
+        // -------------------------------
+        // MODULE 3: DISPLAY TABLE
+        // -------------------------------
+        function renderTable() {
+            const table = document.getElementById("expenseTable");
+            table.innerHTML = "";
+
+            expenses.forEach(e => {
+                const row = `
+                    <tr>
+                        <td>${e.amount}</td>
+                        <td>${e.category}</td>
+                        <td>${e.date}</td>
+                    </tr>
+                `;
+                table.innerHTML += row;
+            });
+        }
+
+        // -------------------------------
+        // MODULE 4: CALCULATE TOTAL
+        // -------------------------------
+        function updateTotal() {
+            const total = expenses.reduce((sum, item) => sum + item.amount, 0);
+            document.getElementById("totalBox").innerHTML = "Total: " + total;
+        }
+
+        // -------------------------------
+        // MODULE 5 (BONUS): PIE CHART
+        // -------------------------------
+        google.charts.load('current', { packages: ['corechart'] });
+
+        function drawChart() {
+            if (expenses.length === 0) return;
+
+            // Category sum
+            const categoryMap = {};
+
+            expenses.forEach(e => {
+                categoryMap[e.category] = (categoryMap[e.category] || 0) + e.amount;
+            });
+
+            const chartData = [['Category', 'Amount']];
+            for (const key in categoryMap) {
+                chartData.push([key, categoryMap[key]]);
+            }
+
+            const data = google.visualization.arrayToDataTable(chartData);
+
+            const options = { title: "Expenses by Category", pieHole: 0.4 };
+
+            const chart = new google.visualization.PieChart(
+                document.getElementById("chart_div")
+            );
+
+            chart.draw(data, options);
+        }
+
+        // -------------------------------
+        // MODULE 6 (BONUS): EXPORT AS JSON
+        // -------------------------------
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(expenses, null, 2)], {
+                type: "application/json"
+            });
+
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "expenses.json";
+            a.click();
+
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
